@@ -44,6 +44,7 @@ class MXO_Bem_Settings {
 			'notify_email'  => get_option( 'admin_email' ),
 			'noindex_upload' => 1,
 			'own_layout'     => 0,
+			'delete_on_uninstall' => 0,
 		);
 	}
 
@@ -177,6 +178,7 @@ class MXO_Bem_Settings {
 			'delivery'       => __( 'Auslieferung der Downloads', 'mxo-bemusterung' ),
 			'own_layout'     => __( 'Layout der Promoseite', 'mxo-bemusterung' ),
 			'notify_email'   => __( 'Benachrichtigung an', 'mxo-bemusterung' ),
+			'delete_on_uninstall' => __( 'Beim Löschen des Plugins', 'mxo-bemusterung' ),
 		);
 
 		foreach ( $fields as $key => $label ) {
@@ -204,6 +206,7 @@ class MXO_Bem_Settings {
 		$out['upload_page']    = isset( $input['upload_page'] ) ? absint( $input['upload_page'] ) : 0;
 		$out['noindex_upload'] = empty( $input['noindex_upload'] ) ? 0 : 1;
 		$out['own_layout']     = empty( $input['own_layout'] ) ? 0 : 1;
+		$out['delete_on_uninstall'] = empty( $input['delete_on_uninstall'] ) ? 0 : 1;
 		$out['max_mb']         = isset( $input['max_mb'] ) ? min( 4096, max( 1, absint( $input['max_mb'] ) ) ) : 300;
 
 		$allowed_delivery   = array( 'php', 'x-accel', 'x-sendfile' );
@@ -294,6 +297,18 @@ class MXO_Bem_Settings {
 				);
 				echo '<p class="description">'
 					. esc_html__( 'Standardmäßig bringt das Plugin eine fertige Promoseite mit Abspieler und Downloadbutton mit. Für ein eigenes Layout stehen alle Felder als Post Meta bereit, dazu der Shortcode [mxo_bemusterung_download].', 'mxo-bemusterung' )
+					. '</p>';
+				break;
+
+			case 'delete_on_uninstall':
+				printf(
+					'<label><input type="checkbox" name="%s" value="1" %s> %s</label>',
+					esc_attr( $name ),
+					checked( 1, (int) $value, false ),
+					esc_html__( 'Alle Zugänge und Einstellungen mitlöschen', 'mxo-bemusterung' )
+				);
+				echo '<p class="description">'
+					. esc_html__( 'Ohne Häkchen bleiben Zugänge, Einstellungen und die Zuordnung der Bemusterungen erhalten, auch wenn das Plugin gelöscht und neu installiert wird. Für ein Update besser die ZIP unter Plugins → Plugin hochladen einspielen und „Aktuelle Version ersetzen“ wählen.', 'mxo-bemusterung' )
 					. '</p>';
 				break;
 

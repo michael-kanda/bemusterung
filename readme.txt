@@ -4,7 +4,7 @@ Tags:              music, promo, download, upload, audio
 Requires at least: 6.5
 Tested up to:      6.8
 Requires PHP:      7.4
-Stable tag:        0.5.2
+Stable tag:        0.5.3
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,10 @@ Standardmäßig liefert PHP die Datei aus. Wenn der Webserver X-Accel-Redirect o
 
 == Changelog ==
 
+= 0.5.3 =
+* Zugänge, Einstellungen und die Zuordnung der Bemusterungen bleiben beim Löschen des Plugins erhalten. Bisher machte ein Update per Löschen und Neuinstallieren alle Portal-Links ungültig. Wer wirklich alles entfernen will, setzt in den Einstellungen das Häkchen „Alle Zugänge und Einstellungen mitlöschen“.
+* Unter Zugänge stehen jetzt die Bemusterungen ohne gültigen Zugang. Sie lassen sich dort einem Zugang zuweisen und erscheinen dann wieder in dessen Portal.
+
 = 0.5.2 =
 * Der Aufruf über die Beitrags-ID (?p=, ?page_id=, ?attachment_id=) liefert jetzt wirklich 404. Bisher leitete WordPress ihn über redirect_canonical() weiter auf die Promoseite.
 * Die Mediathek-API listet die Dateien einer Bemusterung auch mit ?parent= nicht mehr. WP_Query ignoriert post_parent__not_in, sobald post_parent__in gesetzt ist.
@@ -124,6 +128,9 @@ Standardmäßig liefert PHP die Datei aus. Wenn der Webserver X-Accel-Redirect o
 * Erste Fassung.
 
 == Upgrade Notice ==
+
+= 0.5.3 =
+Zugänge überstehen jetzt Löschen und Neuinstallieren. Verwaiste Bemusterungen lassen sich unter Zugänge wieder zuweisen.
 
 = 0.5.2 =
 Schließt zwei Lücken aus 0.5.1: Aufruf per ?p=ID und Mediathek-API mit ?parent=.
