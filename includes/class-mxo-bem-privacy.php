@@ -6,7 +6,7 @@
  * - X-Robots-Tag als HTTP-Header (wirkt auch, wenn ein SEO-Plugin das
  *   robots-Meta von WordPress überschreibt),
  * - robots-Meta und Sitemap-Ausschluss für AIOSEO, Yoast und Rank Math,
- * - kein Eintrag in der llms.txt von AIOSEO,
+ * - kein Eintrag der Bemusterungen in der llms.txt von AIOSEO,
  * - keine Auflistung über ?post_type=, Feeds oder Anhangseiten,
  * - kein Aufruf über die Beitrags-ID (?p=123), sonst wären die Seiten
  *   durch Hochzählen auffindbar,
@@ -53,7 +53,11 @@ class MXO_Bem_Privacy {
 		add_filter( 'wpseo_exclude_from_sitemap_by_post_ids', array( __CLASS__, 'exclude_upload_page_ids' ) );
 		add_filter( 'rank_math/sitemap/exclude_post_type', array( __CLASS__, 'exclude_post_type' ), 10, 2 );
 
-		// llms.txt von AIOSEO: ein leerer Titel nimmt den Eintrag heraus.
+		// llms.txt von AIOSEO. Die Bemusterungen fallen dort schon über den
+		// Sitemap-Ausschluss heraus, der leere Titel ist nur eine Absicherung.
+		// Einzelne Seiten wie das Portal lassen sich so nicht entfernen, AIOSEO
+		// listet sie dann mit leerem Titel. Dafür gibt es in AIOSEO unter
+		// llms.txt die Einstellung „Beiträge/Seiten ausschließen“.
 		add_filter( 'aioseo_llms_post_title', array( __CLASS__, 'aioseo_llms_title' ), 10, 2 );
 
 		// REST-API.
@@ -120,18 +124,52 @@ class MXO_Bem_Privacy {
 			}
 		}
 
-		if ( is_singular( MXO_Bem_CPT::PROMO ) ) {
-			// ?p=123 würde sonst auf die Promoseite weiterleiten und die IDs sind fortlaufend.
-			$by_id = (int) get_query_var( 'p' );
-			if ( $by_id && ! current_user_can( 'edit_post', $by_id ) ) {
-				self::force_404();
-				return;
-			}
+		// ?p=123, ?page_id=123 oder ?attachment_id=123: Ohne post_type läuft die
+		// Abfrage ins Leere und redirect_canonical() leitet dann anhand der ID auf
+		// die Promoseite weiter. Die IDs sind fortlaufend, also wären die Seiten
+		// durch Hochzählen auffindbar.
+		if ( self::is_id_lookup_of_protected() ) {
+			remove_action( 'template_redirect', 'redirect_canonical' );
+			set_query_var( 'p', 0 );
+			set_query_var( 'page_id', 0 );
+			set_query_var( 'attachment_id', 0 );
+			self::force_404();
+			return;
 		}
 
 		if ( self::is_private_view() && ! headers_sent() ) {
 			header( 'X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex', true );
 		}
+	}
+
+	/**
+	 * Wird eine Bemusterung, ein Track oder einer ihrer Anhänge über die ID aufgerufen?
+	 *
+	 * @return bool
+	 */
+	protected static function is_id_lookup_of_protected() {
+		$id = max(
+			(int) get_query_var( 'p' ),
+			(int) get_query_var( 'page_id' ),
+			(int) get_query_var( 'attachment_id' )
+		);
+
+		if ( ! $id || current_user_can( 'edit_post', $id ) ) {
+			return false;
+		}
+
+		$type = get_post_type( $id );
+
+		if ( in_array( $type, array( MXO_Bem_CPT::PROMO, MXO_Bem_CPT::TRACK ), true ) ) {
+			return true;
+		}
+
+		if ( 'attachment' === $type ) {
+			$parent = (int) wp_get_post_parent_id( $id );
+			return $parent && in_array( $parent, self::protected_ids(), true );
+		}
+
+		return false;
 	}
 
 	/**
@@ -242,7 +280,7 @@ class MXO_Bem_Privacy {
 	}
 
 	/**
-	 * AIOSEO llms.txt: Bemusterungen und versteckte Upload-Seite weglassen.
+	 * AIOSEO llms.txt: Bemusterungen weglassen.
 	 *
 	 * @param string       $title Titel im llms.txt.
 	 * @param WP_Post|null $post  Beitrag.
@@ -254,11 +292,6 @@ class MXO_Bem_Privacy {
 		}
 
 		if ( in_array( $post->post_type, array( MXO_Bem_CPT::PROMO, MXO_Bem_CPT::TRACK ), true ) ) {
-			return '';
-		}
-
-		$page_id = self::hidden_upload_page_id();
-		if ( $page_id && (int) $post->ID === $page_id ) {
 			return '';
 		}
 
@@ -322,10 +355,26 @@ class MXO_Bem_Privacy {
 		}
 
 		$ids = self::protected_ids();
-		if ( $ids ) {
-			$existing                    = isset( $args['post_parent__not_in'] ) ? (array) $args['post_parent__not_in'] : array();
-			$args['post_parent__not_in'] = array_values( array_unique( array_merge( array_map( 'absint', $existing ), $ids ) ) );
+		if ( ! $ids ) {
+			return $args;
 		}
+
+		// WP_Query wertet post_parent__not_in nicht aus, sobald post_parent__in
+		// gesetzt ist (?parent=123). Dann die geschützten Eltern dort herausnehmen.
+		if ( ! empty( $args['post_parent__in'] ) ) {
+			$allowed = array_diff( array_map( 'absint', (array) $args['post_parent__in'] ), $ids );
+
+			if ( $allowed ) {
+				$args['post_parent__in'] = array_values( $allowed );
+			} else {
+				$args['post__in'] = array( 0 );
+			}
+
+			return $args;
+		}
+
+		$existing                    = isset( $args['post_parent__not_in'] ) ? (array) $args['post_parent__not_in'] : array();
+		$args['post_parent__not_in'] = array_values( array_unique( array_merge( array_map( 'absint', $existing ), $ids ) ) );
 
 		return $args;
 	}

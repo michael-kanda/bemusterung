@@ -3,7 +3,7 @@
  * Plugin Name:       MXO Bemusterung
  * Plugin URI:        https://designare.at/plugins/mxo-bemusterung
  * Description:       Selbstverwaltete Promoseiten für Musikbemusterungen. Externe legen über einen dauerhaften Link eigene Bemusterungen an, ziehen Dateien per Drag and Drop hinein und veröffentlichen selbst. Kein WordPress-Konto nötig.
- * Version:           0.5.1
+ * Version:           0.5.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            Michael Kanda
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MXO_BEM_VERSION', '0.5.1' );
+define( 'MXO_BEM_VERSION', '0.5.2' );
 define( 'MXO_BEM_FILE', __FILE__ );
 define( 'MXO_BEM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'MXO_BEM_URL', plugin_dir_url( __FILE__ ) );

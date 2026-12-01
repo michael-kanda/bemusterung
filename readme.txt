@@ -4,7 +4,7 @@ Tags:              music, promo, download, upload, audio
 Requires at least: 6.5
 Tested up to:      6.8
 Requires PHP:      7.4
-Stable tag:        0.5.1
+Stable tag:        0.5.2
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,11 @@ Standardmäßig liefert PHP die Datei aus. Wenn der Webserver X-Accel-Redirect o
 
 == Changelog ==
 
+= 0.5.2 =
+* Der Aufruf über die Beitrags-ID (?p=, ?page_id=, ?attachment_id=) liefert jetzt wirklich 404. Bisher leitete WordPress ihn über redirect_canonical() weiter auf die Promoseite.
+* Die Mediathek-API listet die Dateien einer Bemusterung auch mit ?parent= nicht mehr. WP_Query ignoriert post_parent__not_in, sobald post_parent__in gesetzt ist.
+* Die Portalseite wird nicht mehr über den llms.txt-Titelfilter entfernt, weil AIOSEO sie dann mit leerem Titel listet. Ausschluss stattdessen in AIOSEO unter llms.txt.
+
 = 0.5.1 =
 * Bemusterungen sind jetzt nur noch über ihren Link erreichbar. Neben dem robots-Meta sendet die Promoseite einen X-Robots-Tag-Header, damit SEO-Plugins das noindex nicht mehr überschreiben.
 * All in One SEO, Yoast und Rank Math: noindex auf Promo- und Portalseite, Bemusterungen und Portalseite aus den Sitemaps, bei AIOSEO auch aus der llms.txt.
@@ -119,6 +124,9 @@ Standardmäßig liefert PHP die Datei aus. Wenn der Webserver X-Accel-Redirect o
 * Erste Fassung.
 
 == Upgrade Notice ==
+
+= 0.5.2 =
+Schließt zwei Lücken aus 0.5.1: Aufruf per ?p=ID und Mediathek-API mit ?parent=.
 
 = 0.5.1 =
 Macht Bemusterungen unauffindbar für Suchmaschinen, Sitemaps, llms.txt und die REST-API.
