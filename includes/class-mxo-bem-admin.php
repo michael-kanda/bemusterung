@@ -16,6 +16,7 @@ class MXO_Bem_Admin {
 
 	const CREATE = 'mxo_bem_access_create';
 	const REVOKE = 'mxo_bem_access_revoke';
+	const ADOPT  = 'mxo_bem_access_adopt';
 
 	/**
 	 * Hooks setzen.
@@ -26,6 +27,7 @@ class MXO_Bem_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'add_page' ) );
 		add_action( 'admin_post_' . self::CREATE, array( __CLASS__, 'handle_create' ) );
 		add_action( 'admin_post_' . self::REVOKE, array( __CLASS__, 'handle_revoke' ) );
+		add_action( 'admin_post_' . self::ADOPT, array( __CLASS__, 'handle_adopt' ) );
 		add_filter( 'manage_' . MXO_Bem_CPT::TRACK . '_posts_columns', array( __CLASS__, 'track_columns' ) );
 		add_action( 'manage_' . MXO_Bem_CPT::TRACK . '_posts_custom_column', array( __CLASS__, 'track_column' ), 10, 2 );
 	}
@@ -94,6 +96,8 @@ class MXO_Bem_Admin {
 
 			<h2><?php esc_html_e( 'Bestehende Zugänge', 'mxo-bemusterung' ); ?></h2>
 			<?php self::render_table(); ?>
+
+			<?php self::render_orphans(); ?>
 		</div>
 		<?php
 	}
@@ -143,6 +147,101 @@ class MXO_Bem_Admin {
 			</tbody>
 		</table>
 		<?php
+	}
+
+	/**
+	 * Listet Bemusterungen ohne gültigen Zugang und bietet die Zuweisung an.
+	 *
+	 * @return void
+	 */
+	protected static function render_orphans() {
+		$orphans = MXO_Bem_Access::orphans();
+
+		if ( empty( $orphans ) ) {
+			return;
+		}
+
+		$access = MXO_Bem_Access::all();
+		?>
+		<h2><?php esc_html_e( 'Bemusterungen ohne Zugang', 'mxo-bemusterung' ); ?></h2>
+		<p>
+			<?php esc_html_e( 'Diese Bemusterungen gehören zu keinem gültigen Zugang und erscheinen deshalb in keinem Portal. Das passiert, wenn sie im Backend angelegt wurden, ihr Zugang zurückgezogen wurde oder das Plugin gelöscht und neu installiert wurde.', 'mxo-bemusterung' ); ?>
+		</p>
+
+		<?php if ( empty( $access ) ) : ?>
+			<p><em><?php esc_html_e( 'Lege zuerst oben einen Zugang an, dann kannst du sie ihm zuweisen.', 'mxo-bemusterung' ); ?></em></p>
+		<?php endif; ?>
+
+		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+			<input type="hidden" name="action" value="<?php echo esc_attr( self::ADOPT ); ?>">
+			<?php wp_nonce_field( self::ADOPT ); ?>
+			<table class="wp-list-table widefat striped">
+				<thead>
+					<tr>
+						<td class="check-column"></td>
+						<th><?php esc_html_e( 'Titel', 'mxo-bemusterung' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'mxo-bemusterung' ); ?></th>
+						<th><?php esc_html_e( 'Angelegt', 'mxo-bemusterung' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $orphans as $promo ) : ?>
+					<tr>
+						<th class="check-column">
+							<input type="checkbox" name="promos[]" value="<?php echo esc_attr( (string) $promo->ID ); ?>" checked>
+						</th>
+						<td>
+							<a href="<?php echo esc_url( (string) get_edit_post_link( $promo->ID ) ); ?>">
+								<?php echo esc_html( '' !== $promo->post_title ? $promo->post_title : __( '(ohne Titel)', 'mxo-bemusterung' ) ); ?>
+							</a>
+						</td>
+						<td><?php echo esc_html( 'publish' === $promo->post_status ? __( 'Veröffentlicht', 'mxo-bemusterung' ) : __( 'Entwurf', 'mxo-bemusterung' ) ); ?></td>
+						<td><?php echo esc_html( (string) get_the_date( '', $promo ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+
+			<?php if ( ! empty( $access ) ) : ?>
+				<p>
+					<label for="mxo-bem-adopt-access"><?php esc_html_e( 'Markierte zuweisen an', 'mxo-bemusterung' ); ?></label>
+					<select id="mxo-bem-adopt-access" name="access">
+						<?php foreach ( $access as $id => $entry ) : ?>
+							<option value="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $entry['label'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php submit_button( __( 'Zuweisen', 'mxo-bemusterung' ), 'secondary', 'submit', false ); ?>
+				</p>
+			<?php endif; ?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Weist Bemusterungen ohne Zugang einem Zugang zu.
+	 *
+	 * @return void
+	 */
+	public static function handle_adopt() {
+		check_admin_referer( self::ADOPT );
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung.', 'mxo-bemusterung' ) );
+		}
+
+		$access_id = isset( $_POST['access'] ) ? MXO_Bem_Access::sanitize_id( wp_unslash( $_POST['access'] ) ) : '';
+		$promo_ids = isset( $_POST['promos'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['promos'] ) ) : array();
+		$orphans   = wp_list_pluck( MXO_Bem_Access::orphans(), 'ID' );
+
+		foreach ( $promo_ids as $promo_id ) {
+			// Nur echte Waisen, damit niemand fremde Bemusterungen umhängt.
+			if ( in_array( $promo_id, $orphans, true ) ) {
+				MXO_Bem_Access::assign( $promo_id, $access_id );
+			}
+		}
+
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . MXO_Bem_CPT::PROMO . '&page=mxo-bemusterung-access' ) );
+		exit;
 	}
 
 	/**

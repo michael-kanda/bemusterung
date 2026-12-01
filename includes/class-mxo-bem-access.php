@@ -154,6 +154,56 @@ class MXO_Bem_Access {
 	}
 
 	/**
+	 * Liefert Bemusterungen ohne gültigen Zugang, neueste zuerst.
+	 *
+	 * Das betrifft Bemusterungen, die im Backend angelegt wurden, deren Zugang
+	 * zurückgezogen wurde oder deren Zuordnung bei einer Deinstallation
+	 * verloren ging.
+	 *
+	 * @return WP_Post[]
+	 */
+	public static function orphans() {
+		$access = self::all();
+		$promos = get_posts(
+			array(
+				'post_type'      => MXO_Bem_CPT::PROMO,
+				'post_status'    => array( 'publish', 'draft' ),
+				'posts_per_page' => 200,
+				'orderby'        => 'date',
+				'order'          => 'DESC',
+			)
+		);
+
+		return array_values(
+			array_filter(
+				$promos,
+				static function ( $promo ) use ( $access ) {
+					$owner = (string) get_post_meta( $promo->ID, self::META_OWNER, true );
+					return '' === $owner || ! isset( $access[ $owner ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Ordnet eine Bemusterung einem Zugang zu.
+	 *
+	 * @param int    $promo_id  ID der Bemusterung.
+	 * @param string $access_id Zugangs-ID.
+	 * @return bool
+	 */
+	public static function assign( $promo_id, $access_id ) {
+		$access_id = self::sanitize_id( $access_id );
+		$access    = self::all();
+
+		if ( ! isset( $access[ $access_id ] ) || get_post_type( $promo_id ) !== MXO_Bem_CPT::PROMO ) {
+			return false;
+		}
+
+		return (bool) update_post_meta( absint( $promo_id ), self::META_OWNER, $access_id );
+	}
+
+	/**
 	 * Baut die Portal-URL zu einem Token.
 	 *
 	 * @param string $token Klartext des Tokens.
